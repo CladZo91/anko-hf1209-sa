@@ -1,0 +1,492 @@
+# HF1209-SA ESPHome config. Copy secrets.yaml.example to secrets.yaml first.
+#
+# Home Assistant sees one Humidifier fan (off, Low, Medium, High), a Light,
+# and a Tank sensor. Low, Medium, and High are 31%, 49%, and 74% mist.
+# The stock panel still works. A new press is adopted. A steady reading
+# does not overwrite Home Assistant.
+#
+# Mist runs only when the fan output is on, the tank is wet, and duty is
+# above 0. The light is independent. Boot holds every output off for 3 s,
+# then follows the panel and the light button.
+#
+# Do not power the USB programmer and the 12 V connector at the same time.
+#
+# Change esphome.name if more than one of these is on the same network.
+# The name is the device id. The friendly name is what Home Assistant shows.
+
+esphome:
+  name: hf1209
+  friendly_name: Humidifier
+  on_boot:
+    - priority: 600
+      then:
+        - output.turn_off: mist_pwm
+        - lambda: |-
+            const char *reset = "other";
+            switch (esp_reset_reason()) {
+              case ESP_RST_POWERON: reset = "power-on"; break;
+              case ESP_RST_BROWNOUT: reset = "brownout"; break;
+              case ESP_RST_PANIC: reset = "panic"; break;
+              case ESP_RST_INT_WDT: reset = "int-watchdog"; break;
+              case ESP_RST_TASK_WDT: reset = "task-watchdog"; break;
+              case ESP_RST_WDT: reset = "watchdog"; break;
+              case ESP_RST_SW: reset = "software"; break;
+              case ESP_RST_DEEPSLEEP: reset = "deep-sleep"; break;
+              case ESP_RST_EXT: reset = "external-pin"; break;
+              default: break;
+            }
+            ESP_LOGI("bringup",
+              "BOOT reset=%s heap=%u. GPIO26 forced OFF. STAGE A: meter VIN and 3V3. No buttons yet.",
+              reset, (unsigned) esp_get_free_heap_size());
+    - priority: -100
+      then:
+        - lambda: |-
+            char ip[40] = "none";
+            int rssi = 0;
+            if (wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) {
+              rssi = wifi::global_wifi_component->wifi_rssi();
+              for (auto addr : wifi::global_wifi_component->get_ip_addresses()) {
+                if (addr.is_set()) { addr.str_to(ip); break; }
+              }
+            }
+            ESP_LOGI("bringup",
+              "BOOT late ip=%s rssi=%d. GPIO26 held off.",
+              ip, rssi);
+    - priority: -100
+      then:
+        - delay: 3s
+        - lambda: |-
+            id(boot_live) = true;
+            ESP_LOGI("bringup",
+              "LOGIC live panel=%s tank=%s light=%s panel_speed=%d.",
+              id(fan_enable).state ? "on" : "off",
+              id(tank_wet).state ? "wet" : "dry",
+              id(light_sense).state ? "on" : "off",
+              id(panel_speed));
+            if (id(fan_enable).state) {
+              id(enable_out).turn_on();
+              id(adopt_panel).execute();
+            }
+            if (id(light_sense).state) id(mood_light).turn_on().perform();
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+logger:
+  level: INFO
+  baud_rate: 115200
+
+debug:
+  update_interval: 30s
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  reboot_timeout: 0s
+  power_save_mode: none
+  ap:
+    ssid: "HF1209 Fallback"
+    password: !secret wifi_ap_password
+  on_connect:
+    - lambda: |-
+        char ip[40] = "none";
+        int rssi = 0;
+        if (wifi::global_wifi_component != nullptr) {
+          rssi = wifi::global_wifi_component->wifi_rssi();
+          for (auto addr : wifi::global_wifi_component->get_ip_addresses()) {
+            if (addr.is_set()) { addr.str_to(ip); break; }
+          }
+        }
+        ESP_LOGI("bringup", "WIFI up ip=%s rssi=%d", ip, rssi);
+  on_disconnect:
+    - logger.log: "WIFI down"
+
+captive_portal:
+
+web_server:
+  port: 80
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          const float duty = id(mist_duty).state;
+          char ip[40] = "none";
+          int rssi = 0;
+          if (wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) {
+            rssi = wifi::global_wifi_component->wifi_rssi();
+            for (auto addr : wifi::global_wifi_component->get_ip_addresses()) {
+              if (addr.is_set()) { addr.str_to(ip); break; }
+            }
+          }
+          const char *tank = id(tank_wet).state ? "wet" : "dry";
+          const char *panel = id(fan_enable).state ? "on" : "off";
+          const char *machine = id(enable_out).state ? "on" : "off";
+          const char *light = id(light_sense).state ? "on" : "off";
+          const char *lamp = id(mood_light).current_values.is_on() ? "on" : "off";
+          const char *gate = "on";
+          if (duty <= 0.5f) gate = "cmd-off";
+          else if (!id(enable_out).state) gate = "machine-off";
+          else if (!id(tank_wet).state) gate = "tank-dry";
+          const float pwm_raw = id(mcu_pwm).state;
+          const float pwm = pwm_raw == pwm_raw ? pwm_raw : 0.0f;
+          ESP_LOGI("bringup",
+            "HB req=%.0f%% gate=%s tank=%s panel=%s machine=%s light=%s lamp=%s speed=%d pwm_in=%.0f%% rssi=%d ip=%s heap=%u",
+            duty, gate, tank, panel, machine, light, lamp, id(panel_speed), pwm,
+            rssi, ip, (unsigned) esp_get_free_heap_size());
+
+globals:
+  - id: boot_live
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: panel_speed
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: pending_speed
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: speed_hits
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: last_speed
+    type: int
+    restore_value: false
+    initial_value: "31"
+  # Set while sync_fan is publishing the fan, so that publish cannot run the
+  # fan actions and command a different speed.
+  - id: fan_syncing
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  - id: adopt_panel
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(boot_live) || !id(fan_enable).state) return;
+          const int speed = id(panel_speed);
+          if (speed != 31 && speed != 49 && speed != 74) return;
+          if (fabsf(id(mist_duty).state - speed) < 0.5f) {
+            id(apply_mist).execute();
+            return;
+          }
+          ESP_LOGI("bringup", "PANEL speed %d%% adopted.", speed);
+          auto call = id(mist_duty).make_call();
+          call.set_value(speed);
+          call.perform();
+  - id: apply_mist
+    mode: restart
+    then:
+      - lambda: |-
+          if (!id(boot_live)) {
+            id(mist_pwm).turn_off();
+            return;
+          }
+          const float duty = id(mist_duty).state;
+          const char *why = "on";
+          if (duty <= 0.5f) why = "cmd-off";
+          else if (!id(enable_out).state) why = "machine-off";
+          else if (!id(tank_wet).state) why = "tank-dry";
+          if (why[0] != 'o' || why[1] != 'n' || why[2] != '\0') {
+            id(mist_pwm).turn_off();
+            ESP_LOGI("bringup", "MIST held off (%s) req=%.0f%%. GPIO26 should be 0 V.", why, duty);
+            return;
+          }
+          id(mist_pwm).set_level(duty / 100.0f);
+          ESP_LOGI("bringup",
+            "MIST on req=%.0f%%. GPIO26 to GND, DC volts, expect %.2f V.",
+            duty, duty * 3.3f / 100.0f);
+  - id: sync_fan
+    mode: queued
+    then:
+      - lambda: |-
+          if (id(fan_syncing)) return;
+          id(fan_syncing) = true;
+          auto call = id(humidifier_fan).make_call();
+          if (!id(enable_out).state) {
+            call.set_state(false);
+          } else {
+            int speed = (int) (id(mist_duty).state + 0.5f);
+            if (speed != 31 && speed != 49 && speed != 74) speed = id(last_speed);
+            const char *preset = "Low";
+            if (speed == 49) preset = "Medium";
+            else if (speed == 74) preset = "High";
+            call.set_state(true);
+            call.set_preset_mode(preset);
+          }
+          call.perform();
+          id(fan_syncing) = false;
+
+output:
+  - platform: slow_pwm
+    id: mist_pwm
+    pin: GPIO26
+    period: 100ms
+  - platform: gpio
+    id: light_gpio
+    pin: GPIO4
+
+number:
+  - platform: template
+    name: "GPIO26 duty"
+    id: mist_duty
+    internal: true
+    min_value: 0
+    max_value: 100
+    step: 1
+    optimistic: true
+    initial_value: 0
+    restore_value: false
+    unit_of_measurement: "%"
+    set_action:
+      # control() runs this before the number state changes. Publish first
+      # so the gate reads the requested duty, not the previous one.
+      - lambda: |-
+          id(mist_duty).publish_state(x);
+          if (x > 0.5f) {
+            id(last_speed) = (int) (x + 0.5f);
+            if (id(boot_live)) id(enable_out).turn_on();
+          }
+      - script.execute: apply_mist
+      - script.execute: sync_fan
+
+button:
+  - platform: template
+    name: "GPIO26 off"
+    internal: true
+    on_press:
+      - number.set: { id: mist_duty, value: 0 }
+  - platform: template
+    name: "GPIO26 solid high"
+    internal: true
+    on_press:
+      - number.set: { id: mist_duty, value: 100 }
+  - platform: template
+    name: "Duty 31"
+    internal: true
+    on_press:
+      - number.set: { id: mist_duty, value: 31 }
+  - platform: template
+    name: "Duty 49"
+    internal: true
+    on_press:
+      - number.set: { id: mist_duty, value: 49 }
+  - platform: template
+    name: "Duty 74"
+    internal: true
+    on_press:
+      - number.set: { id: mist_duty, value: 74 }
+
+fan:
+  - platform: template
+    name: "Humidifier"
+    id: humidifier_fan
+    icon: mdi:air-humidifier
+    restore_mode: ALWAYS_OFF
+    preset_modes:
+      - "Low"
+      - "Medium"
+      - "High"
+    on_turn_on:
+      - lambda: |-
+          if (id(fan_syncing)) return;
+          int speed = id(last_speed);
+          auto preset = id(humidifier_fan).get_preset_mode();
+          if (preset == "Low") speed = 31;
+          else if (preset == "Medium") speed = 49;
+          else if (preset == "High") speed = 74;
+          if (speed != 31 && speed != 49 && speed != 74) speed = 31;
+          ESP_LOGI("bringup", "HA machine on, mist %d%%.", speed);
+          // Publish duty before the fan output. set_action turns GPIO25 on
+          // and syncs the preset from the new duty.
+          auto call = id(mist_duty).make_call();
+          call.set_value(speed);
+          call.perform();
+    on_turn_off:
+      - lambda: |-
+          if (id(fan_syncing)) return;
+          ESP_LOGI("bringup", "HA machine off.");
+          id(enable_out).turn_off();
+          auto call = id(mist_duty).make_call();
+          call.set_value(0);
+          call.perform();
+    on_preset_set:
+      - lambda: |-
+          if (id(fan_syncing) || x.empty()) return;
+          int speed = 31;
+          if (x == "Medium") speed = 49;
+          else if (x == "High") speed = 74;
+          else if (x != "Low") return;
+          ESP_LOGI("bringup", "HA mist %d%%.", speed);
+          auto call = id(mist_duty).make_call();
+          call.set_value(speed);
+          call.perform();
+
+light:
+  - platform: binary
+    name: "Light"
+    id: mood_light
+    output: light_gpio
+    restore_mode: ALWAYS_OFF
+
+switch:
+  - platform: gpio
+    pin: GPIO25
+    name: "Enable output"
+    id: enable_out
+    internal: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.execute: sync_fan
+    on_turn_off:
+      - script.execute: sync_fan
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "Reset reason"
+      entity_category: diagnostic
+  - platform: wifi_info
+    ip_address:
+      name: "IP address"
+      entity_category: diagnostic
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO34
+      mode:
+        input: true
+      inverted: true
+    name: "Tank"
+    id: tank_wet
+    device_class: moisture
+    on_press:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "TANK wet. Float up."
+            - script.execute: apply_mist
+    on_release:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "TANK dry. Mist forced off."
+            - script.execute: apply_mist
+  - platform: gpio
+    pin:
+      number: GPIO33
+      mode:
+        input: true
+      inverted: true
+    name: "Control panel"
+    id: fan_enable
+    device_class: running
+    entity_category: diagnostic
+    on_press:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "PHYSICAL on adopted."
+            - lambda: id(enable_out).turn_on();
+            - script.execute: adopt_panel
+    on_release:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "PHYSICAL off adopted. Machine and mist off."
+            - lambda: id(enable_out).turn_off();
+            - number.set:
+                id: mist_duty
+                value: 0
+  - platform: gpio
+    pin:
+      number: GPIO32
+      mode:
+        input: true
+      inverted: true
+    name: "Light button"
+    id: light_sense
+    internal: true
+    on_press:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "LIGHT button on."
+            - light.turn_on: mood_light
+    on_release:
+      - if:
+          condition:
+            lambda: "return id(boot_live);"
+          then:
+            - logger.log: "LIGHT button off."
+            - light.turn_off: mood_light
+
+sensor:
+  # Percent high on GPIO27. The opto inverts, and the pin is inverted, so this
+  # matches the green-wire duty: about 31, 49, or 74. Three matches adopt it.
+  - platform: duty_cycle
+    pin:
+      number: GPIO27
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    name: "PWM input"
+    id: mcu_pwm
+    internal: true
+    update_interval: 300ms
+    accuracy_decimals: 0
+    on_value:
+      - lambda: |-
+          int speed = 0;
+          if (x >= 27.0f && x <= 37.0f) speed = 31;
+          else if (x >= 43.0f && x <= 56.0f) speed = 49;
+          else if (x >= 68.0f && x <= 80.0f) speed = 74;
+          else return;
+          if (speed != id(pending_speed)) {
+            id(pending_speed) = speed;
+            id(speed_hits) = 1;
+            return;
+          }
+          if (id(speed_hits) < 3) {
+            id(speed_hits)++;
+            if (id(speed_hits) < 3) return;
+          }
+          if (speed == id(panel_speed)) return;
+          id(panel_speed) = speed;
+          ESP_LOGI("bringup", "PANEL pwm %d%% from %.0f%%.", speed, x);
+          id(adopt_panel).execute();
+  - platform: wifi_signal
+    name: "WiFi RSSI"
+    entity_category: diagnostic
+    update_interval: 30s
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic
+    update_interval: 30s
+  - platform: debug
+    free:
+      name: "Free heap"
+      entity_category: diagnostic

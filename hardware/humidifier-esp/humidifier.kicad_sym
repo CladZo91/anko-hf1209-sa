@@ -1,0 +1,56 @@
+(kicad_symbol_lib
+	(version 20251024)
+	(generator "kicad_symbol_editor")
+	(generator_version "10.0")
+(symbol "HLK-PM01"
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(property "Reference" "PS"
+			(at 0 7.62 0)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Value" "HLK-PM01"
+			(at 0 5.08 0)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Footprint" ""
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Datasheet" "https://www.hlktech.com/"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Description" "Hi-Link HLK-PM01 100-240 VAC to 5 V 600 mA"
+			(at 0 0 0)
+			(effects (font (size 1.27 1.27)))
+		)
+		(symbol "HLK-PM01_0_1"
+			(rectangle
+				(start -7.62 6.35)
+				(end 7.62 -6.35)
+				(stroke (width 0.254) (type default))
+				(fill (type background))
+			)
+		)
+		(symbol "HLK-PM01_1_1"
+			(pin passive line (at -10.16 2.54 180) (length 2.54)
+				(name "AC1" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line (at -10.16 -2.54 180) (length 2.54)
+				(name "AC2" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line (at 10.16 -2.54 0) (length 2.54)
+				(name "-Vo" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line (at 10.16 2.54 0) (length 2.54)
+				(name "+Vo" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+		)
+	)
+)

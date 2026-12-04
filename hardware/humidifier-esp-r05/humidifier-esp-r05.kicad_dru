@@ -1,0 +1,15 @@
+(version 1)
+(rule "Cheap tier track and space"
+  (constraint track_width (min 0.20mm))
+  (constraint clearance (min 0.20mm))
+  (condition "A.Type == 'track' || A.Type == 'via' || A.Type == 'pad'"))
+(rule "Via drill stays in the standard tier"
+  (constraint hole_size (min 0.30mm))
+  (constraint via_diameter (min 0.80mm))
+  (condition "A.Type == 'via'"))
+(rule "Slide rails: no parts"
+  (constraint disallow footprint)
+  (condition "A.intersectsArea('RAIL_TOP') || A.intersectsArea('RAIL_BOTTOM')"))
+(rule "Antenna: no parts"
+  (constraint disallow footprint)
+  (condition "A.Reference != 'U4' && A.intersectsArea('ANTENNA')"))

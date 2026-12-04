@@ -1,0 +1,13 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "Connector") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Connector.kicad_sym") (options "") (descr ""))
+	(lib (name "Converter_ACDC") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Converter_ACDC.kicad_sym") (options "") (descr ""))
+	(lib (name "Connector_Generic") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_sym") (options "") (descr ""))
+	(lib (name "Device") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Device.kicad_sym") (options "") (descr ""))
+	(lib (name "easyeda2kicad") (type "KiCad") (uri "${KIPRJMOD}/libs/lcsc/easyeda2kicad.kicad_sym") (options "") (descr "LCSC import, HLK-PM01 C209903"))
+	(lib (name "Isolator") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Isolator.kicad_sym") (options "") (descr ""))
+	(lib (name "Regulator_Linear") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Regulator_Linear.kicad_sym") (options "") (descr ""))
+	(lib (name "RF_Module") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/RF_Module.kicad_sym") (options "") (descr ""))
+	(lib (name "power") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/power.kicad_sym") (options "") (descr ""))
+	(lib (name "humidifier") (type "KiCad") (uri "${KIPRJMOD}/libs/humidifier.kicad_sym") (options "") (descr "Earth_PE does not join GND. PS2501-1, PS2501-2, and PS2501-4."))
+)

@@ -1,0 +1,32 @@
+# Wi-Fi, OTA, and API keys. The example file is the template.
+secrets.yaml
+
+# This checkout's own device files. The shared config is hf1209.yaml.
+humidifier-2.yaml
+humidifier.yaml
+retired-window-devboard.yaml
+*.heic
+
+# Local tool config and the unredacted lab diary
+.codex/
+_archive/
+
+# KiCad local history, lock files, and window layout
+.history/
+*.kicad_prl
+~*.lck
+fp-info-cache
+*-backups/
+
+# Editor and generator leftovers
+__pycache__/
+*.py[cod]
+*~
+*.bak
+*.bak-*
+
+# Local shopping pages, datasheet PDFs, and tarballs. Not the design.
+*.html
+/*.pdf
+hardware-backup-*.tar.gz
+_archive/

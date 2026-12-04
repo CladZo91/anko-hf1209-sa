@@ -1,0 +1,21 @@
+** Drc report for humidifier-esp-r05.kicad_pcb **
+** Created on 2026-11-12T16:28:26 **
+** Report includes: Errors, Warnings **
+
+** Found 1 DRC violations **
+[lib_footprint_mismatch]: Footprint 'ESP32-WROOM-32' does not match copy in library 'RF_Module'
+    Local override; warning
+    @(44.6000 mm, 19.2900 mm): Footprint U4
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **
