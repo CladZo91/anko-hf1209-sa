@@ -131,7 +131,7 @@ Home Assistant has no humidifier entity in ESPHome, so the machine is published 
 Rev 0.5 is `hardware/humidifier-esp-r05/`.
 
 - 81.3 × 33.3 mm, 2 layers, 1.6 mm, 1 oz, HASL.
-- Both long edges are card-guide rails: 3 mm keep-out, 1 mm corner chamfers, no screw holes. The mount that grips those rails and attaches the board to the stock supply is this [Onshape document](https://cad.onshape.com/documents/af3da66b552f815eaba093ee/w/57505a958156f4dbc27e2e36/e/0dac98ecda8c6764ba5756a1).
+- Both long edges are card-guide rails: 3 mm keep-out, 1 mm corner chamfers, no screw holes. The mount that grips those rails and attaches the board to the stock supply is `hardware/board-holder/humidifier-board-holder.3mf`. The editable model is this [Onshape document](https://cad.onshape.com/documents/af3da66b552f815eaba093ee/w/57505a958156f4dbc27e2e36/e/0dac98ecda8c6764ba5756a1).
 - The antenna keep-out is at the top rail, on both layers.
 - J3 is on the left short edge. J1 is on the right.
 - Ground pours on both layers.
