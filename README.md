@@ -32,7 +32,8 @@ The humidifier supply is an offline flyback. Treat the primary side as live main
 ## What you need
 
 - An Anko HF1209-SA, or the same Hanyi control and oscillator boards.
-- The rev 0.5 PCB. Gerbers, drill files, BOM, and pick-and-place are in `hardware/humidifier-esp-r05/fab/`. The board is 81.3 × 33.3 mm, 2 layers, 1.6 mm. It slides into the enclosure card guides. There are no screw holes.
+- The rev 0.5 PCB. Gerbers, drill files, BOM, and pick-and-place are in `hardware/humidifier-esp-r05/fab/`. The board is 81.3 × 33.3 mm, 2 layers, 1.6 mm. There are no screw holes. The long edges are card-guide rails.
+- The mount that holds those rails and attaches the board to the stock power supply: [Onshape document](https://cad.onshape.com/documents/af3da66b552f815eaba093ee/w/57505a958156f4dbc27e2e36/e/0dac98ecda8c6764ba5756a1). The board model in that document is `hardware/humidifier-esp-r05/humidifier-esp-r05.step`.
 - The parts in `hardware/humidifier-esp-r05/fab/bom-r05-lcsc.csv`. The ESP32 is a WROOM-32E with 4 MB flash. Fit the module with the antenna toward the top rail and pin 1 at the upper left, toward the 8-pin harness.
 - ESPHome 2026.7 or newer. The config was built with 2026.7.4.
 - A separate room humidity sensor if you want closed-loop control. Do not put that sensor in the mist.
@@ -98,7 +99,7 @@ In Home Assistant, a Generic Hygrostat can turn this fan on and off from a remot
 
 `hardware/build_schematic_r05.py` and `hardware/build_pcb_r05.py` generate the rev 0.5 KiCad project. Change those and regenerate. Do not hand-edit the board and then update it from the schematic.
 
-`hardware/humidifier-esp-r05/humidifier-esp-r05.step` is the mechanical model. `Photos/` shows the stock supply and the mist waveform.
+`hardware/humidifier-esp-r05/humidifier-esp-r05.step` is the mechanical model of the board. The mount that fixes that board to the stock power supply is the [Onshape document](https://cad.onshape.com/documents/af3da66b552f815eaba093ee/w/57505a958156f4dbc27e2e36/e/0dac98ecda8c6764ba5756a1). `Photos/` shows the stock supply and the mist waveform.
 
 ## Licence
 
